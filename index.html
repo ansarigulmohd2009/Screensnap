@@ -40,13 +40,7 @@ article img{max-height:140px}pre{white-space:pre-wrap;font-size:.85rem}
 <div class="row"><button class="go" id="run" disabled>Make note</button></div>
 <p id="status" role="status"></p>
 
-<details id="cfg">
-<summary>Settings</summary>
-<p><small>Enter your Apps Script web app URL and passphrase. Screenshots go to Gemini and your Google Drive, so don’t upload confidential ones.</small></p>
-<input id="url" type="url" placeholder="https://script.google.com/macros/s/AKfycby1mBEGyskebCIbO1Wl0szWKV2AN69tTP-VjNjRqSB_RuSkvMwVfJK5D5mXhflnYG4kCg/exec" aria-label="Web app URL">
-<input id="pass" type="password" placeholder="Passphrase" aria-label="Passphrase">
-<div class="row"><button id="connect">Connect and sync</button></div>
-</details>
+<p><small>Screenshots go to Gemini and your Google Drive, so don’t upload confidential ones.</small></p>
 
 <h2>Your notes</h2>
 <input id="search" type="search" placeholder="Search notes">
@@ -55,25 +49,14 @@ article img{max-height:140px}pre{white-space:pre-wrap;font-size:.85rem}
 </main>
 <script>
 const $=id=>document.getElementById(id);
-const read=(k,d)=>{try{return localStorage.getItem(k)??d}catch{return d}};
-const write=(k,v)=>{try{localStorage.setItem(k,v);return true}catch{return false}};
 let notes=[],image=null,busy=false;
-try{localStorage.removeItem('sn-key')}catch{}
-$('url').value=read('sn-url','');$('pass').value=read('sn-pass','');
 const say=t=>$('status').textContent=t;
-async function api(action,data={}){
-  const url=$('url').value.trim(),pass=$('pass').value;
-  if(!url||!pass){$('cfg').open=true;throw Error('Add your web app URL and passphrase in Settings.')}
-  const r=await fetch(url,{method:'POST',body:JSON.stringify({...data,action,pass})});
-  const j=await r.json().catch(()=>{throw Error('The script did not reply properly. Check the URL and that access is set to Anyone.')});
-  if(j.error)throw Error(j.error);
-  return j;
-}
+const api=(action,data={})=>new Promise((ok,no)=>google.script.run
+  .withSuccessHandler(j=>j.error?no(Error(j.error)):ok(j)).withFailureHandler(no).handle({...data,action}));
 async function sync(){
   say('Loading your notes…');
   try{notes=(await api('list')).notes;say('');render()}catch(e){say(e.message)}
 }
-$('connect').onclick=()=>{write('sn-url',$('url').value.trim());write('sn-pass',$('pass').value);sync()};
 
 function shrink(img,max,q){
   const s=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');
@@ -146,7 +129,7 @@ $('search').oninput=render;
 $('md').onclick=()=>download('snapnote.md',notes.map(toMd).join('\n\n---\n\n'));
 $('json').onclick=()=>download('snapnote-backup.json',JSON.stringify(notes,null,2));
 render();
-if(read('sn-url',''))sync();
+sync();
 </script>
 </body>
 </html>
